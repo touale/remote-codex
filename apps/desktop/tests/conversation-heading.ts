@@ -67,6 +67,10 @@ export async function conversationHeading() {
     await browser.execute(
       ({ catalog, snapshot, history }) => {
         const original = window.fetch;
+        const settings = new Map(catalog.sessions.map(({ session }) => [session.id, snapshot.settings]));
+        const models = [
+          { id: 'fixture', name: 'Fixture', default_effort: 'medium', efforts: ['medium'], fast_tier: 'priority' },
+        ];
         window.fetch = async (input, init) => {
           const url = new URL(
             typeof input === 'string' ? input : input instanceof URL ? input.href : input.url,
@@ -90,10 +94,17 @@ export async function conversationHeading() {
               result = {
                 status: 'open',
                 session: catalog.sessions.find((s) => s.session.id === args.input.resume)!.session,
-                settings: snapshot.settings,
-                models: [],
-                snapshot,
+                settings: settings.get(args.input.resume),
+                models,
+                snapshot: { ...snapshot, settings: settings.get(args.input.resume) },
               };
+              break;
+            case '/session_snapshot':
+              result = { ...snapshot, settings: settings.get(args.id) };
+              break;
+            case '/session_action':
+              settings.set(args.id, { ...settings.get(args.id), ...args.action.settings });
+              result = null;
               break;
             case '/session_history':
               result = { ...history, session: catalog.sessions.find((s) => s.session.id === args.id)!.session };
@@ -140,6 +151,12 @@ export async function conversationHeading() {
     await expect(toggle()).toHaveAttribute('aria-expanded', 'true');
     const input = 'textarea[aria-label="Message Codex"]';
     await $(input).setValue('Keep this draft.');
+    const modelMenu = () => $('button[aria-label="Model and reasoning"]');
+    await modelMenu().click();
+    await expect($('[aria-label="Response speed"]').$('button=Standard')).toHaveAttribute('aria-pressed', 'true');
+    await $('[aria-label="Response speed"]').$('button=Fast').click();
+    await expect(modelMenu()).toHaveText(expect.stringContaining('Fast ·'));
+    await expect($(input)).toHaveValue('Keep this draft.');
     await browser.execute(() => {
       const view = document.querySelector<HTMLElement>('.chat-scroll')!;
       view.scrollTop = 200;
@@ -170,6 +187,9 @@ export async function conversationHeading() {
     await $('.session-row[data-session-id="second"] .tree-label').click();
     await expect($(input)).toHaveValue('');
     await expect(toggle()).toHaveAttribute('aria-expanded', 'false');
+    await expect(modelMenu()).not.toHaveText(expect.stringContaining('Fast ·'));
+    await $('.session-row[data-session-id="first"] .tree-label').click();
+    await expect(modelMenu()).toHaveText(expect.stringContaining('Fast ·'));
     await contextAt('[data-workspace-path="/fixture"]');
     await $('[role="menuitem"]=New session').click();
     await expect($('section[aria-label="New conversation"]')).toBeDisplayed();

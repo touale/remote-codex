@@ -34,11 +34,6 @@ export function DraftChat({
   }, [draft?.pending, draft?.preparing]);
 
   if (!draft) return null;
-  const action = async (action: SessionAction) => {
-    if (action.action === 'settings')
-      store.update(draftKey, (value) => ({ ...value, settings: { ...value.settings, ...action.settings } }));
-    else if (action.action === 'submit' || action.action === 'goal') await submit(draftKey, action);
-  };
   const state: ComposerState = {
     server: draft.target.server,
     draft: draft.text,
@@ -52,6 +47,7 @@ export function DraftChat({
       mode: draft.settings.mode ?? 'agent',
       model: draft.settings.model ?? defaults?.settings.model ?? null,
       effort: draft.settings.effort ?? defaults?.settings.effort ?? null,
+      service_tier: draft.settings.service_tier ?? defaults?.settings.service_tier,
       full_access: draft.settings.permissions
         ? draft.settings.permissions === 'full_access'
         : (defaults?.settings.full_access ?? null),
@@ -62,6 +58,16 @@ export function DraftChat({
         : (defaults?.settings.approval_policy ?? null),
       reviewer: draft.settings.reviewer ?? defaults?.settings.reviewer ?? null,
     },
+  };
+  const action = async (action: SessionAction) => {
+    if (action.action === 'settings') {
+      const tier = action.settings.service_tier;
+      const model = tier && tier !== 'default' ? state.settings.model : null;
+      store.update(draftKey, (value) => ({
+        ...value,
+        settings: { ...value.settings, ...(model ? { model } : {}), ...action.settings },
+      }));
+    } else if (action.action === 'submit' || action.action === 'goal') await submit(draftKey, action);
   };
   return (
     <section className="chat" aria-label="New conversation">

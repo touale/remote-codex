@@ -12,7 +12,7 @@ function fixture() {
     ...draft,
     text: 'Build this.',
     mode: 'plan',
-    settings: { model: 'selected-model' },
+    settings: { model: 'selected-model', service_tier: 'priority' },
   }));
   const store = new ChatStore();
   store.set(
@@ -55,7 +55,7 @@ it('keeps failed drafts and reuses the created session, sending once after setti
   chats.action.mockImplementation(async (_, action) => {
     calls.push(action.action);
     if (action.action === 'settings') {
-      expect(action.settings).toMatchObject({ mode: 'plan', model: 'selected-model' });
+      expect(action.settings).toMatchObject({ mode: 'plan', model: 'selected-model', service_tier: 'priority' });
       drafts.update(key, (draft) => ({ ...draft, text: 'Next instruction.' }));
       await submitDraft(drafts, key, { action: 'submit', text: 'Duplicate' }, open, chats, activate);
     }
@@ -118,7 +118,9 @@ it('separates the submitted snapshot from an identical next draft while setup is
   drafts.update(key, (draft) => ({ ...draft, text: 'Build this.', settings: { model: 'late-model' } }));
   ready(opened);
   await operation;
-  expect(chats.action.mock.calls[0][1]).toMatchObject({ settings: { model: 'selected-model' } });
+  expect(chats.action.mock.calls[0][1]).toMatchObject({
+    settings: { model: 'selected-model', service_tier: 'priority' },
+  });
   expect(chats.action.mock.calls[1][1]).toEqual({ action: 'submit', text: 'Build this.' });
   expect(chats.store.get(opened.id)?.draft).toBe('Build this.');
 });

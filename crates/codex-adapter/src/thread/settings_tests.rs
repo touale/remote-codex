@@ -39,7 +39,7 @@ fn recovery_preserves_read_only_policy_and_rejects_unconfirmed_full_access() -> 
 #[test]
 fn model_changes_preserve_native_fields_and_null_service_tier() -> TestResult {
     let mut params = json!({"threadId":"thread", "model":"gpt-6-astra", "effort":"xhigh",
-        "disabledPluginIds":null,
+        "disabledPluginIds":null, "environments":null,
         "serviceTier":null, "collaborationMode":{"mode":"default", "settings":{
         "model":"gpt-6-astra", "reasoning_effort":"xhigh", "developer_instructions":null}}});
     for mode in ["plan", "default"] {
@@ -83,9 +83,11 @@ fn thread_updates_cannot_rebind_or_expand_execution_authority() -> TestResult {
 
 #[test]
 fn running_turn_settings_allow_model_preferences_but_not_thread_only_fields() -> TestResult {
-    let mut params =
-        json!({"threadId":"thread", "turnId":"turn", "model":"gpt-6-astra", "effort":"high"});
+    let mut params = json!({"threadId":"thread", "turnId":"turn", "model":"gpt-6-astra", "effort":"high", "serviceTier":"priority", "environments":null});
     prepare_thread("turn/settings/update", &params, &binding()?)?;
+    params["environments"] = json!([]);
+    assert!(prepare_thread("turn/settings/update", &params, &binding()?).is_err());
+    params["environments"] = Value::Null;
     params["collaborationMode"] = json!({"mode":"plan"});
     assert!(prepare_thread("turn/settings/update", &params, &binding()?).is_err());
     Ok(())

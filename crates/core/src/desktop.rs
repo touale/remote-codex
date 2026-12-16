@@ -8,6 +8,7 @@ pub struct ModelOption {
     pub description: String,
     pub efforts: Vec<String>,
     pub default_effort: String,
+    pub fast_tier: Option<String>,
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct AccountStatus {
@@ -20,6 +21,7 @@ pub struct ConfirmedSettings {
     pub mode: crate::goals::CollaborationMode,
     pub model: String,
     pub effort: Option<String>,
+    pub service_tier: Option<String>,
     /// Native sandbox access; approval policy is independent.
     pub full_access: bool,
     pub approval_policy: String,

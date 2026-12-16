@@ -1,11 +1,20 @@
 use super::{LocalRuntime, route};
-use crate::Result;
+use crate::{ClientError, Result};
 use remote_codex_adapter::{
-    events,
+    desktop::same_service_tier,
+    events, goals,
     thread::action::{Action, turn_id},
 };
+use remote_codex_core::goals::CollaborationMode;
 use remote_codex_core::session::{ApprovalDecision, SessionEvent, SessionSettings};
-use std::{ffi::OsString, sync::atomic::Ordering};
+use remote_codex_protocol::Fault;
+use serde_json::json;
+use std::{
+    ffi::OsString,
+    sync::{Arc, atomic::Ordering},
+    time::Duration,
+};
+use tokio::sync::broadcast::error::RecvError;
 
 impl LocalRuntime {
     pub(crate) fn snapshot(&self) -> Result<remote_codex_core::desktop::SessionSnapshot> {
@@ -141,13 +150,93 @@ impl LocalRuntime {
     }
 
     pub(crate) async fn settings(&self, settings: SessionSettings) -> Result<()> {
-        if settings.mode.is_some() {
-            self.change_mode(settings).await?;
+        let _gate = self.goal_gate.lock().await;
+        if settings.mode.is_some() || settings.service_tier.is_some() {
+            self.update_settings_locked(settings).await?;
         } else {
-            let _gate = self.goal_gate.lock().await;
             self.action(Action::Settings(settings)).await?;
         }
         Ok(())
+    }
+
+    pub(super) async fn update_settings_locked(&self, settings: SessionSettings) -> Result<()> {
+        self.idle()?;
+        if settings.mode == Some(CollaborationMode::Plan) {
+            self.intent
+                .lock()
+                .map_err(|_| ClientError::RemoteResponse)?
+                .resume_goal = None;
+            self.pause_goal_locked().await?;
+        }
+        let generation = self.current()?;
+        let mut params = events::settings(&self.binding.session.id, settings.clone());
+        if let Some(mode) = &settings.mode {
+            let mut snapshot = self
+                .intent
+                .lock()
+                .map_err(|_| ClientError::RemoteResponse)?
+                .settings
+                .clone();
+            if let Some(model) = &settings.model {
+                snapshot["model"] = json!(model);
+            }
+            if let Some(effort) = &settings.effort {
+                snapshot["effort"] = json!(effort);
+            }
+            params["collaborationMode"] = goals::mode(&snapshot, mode.clone());
+        }
+        let prepared = generation.native.prepare(
+            "thread/settings/update",
+            params,
+            self.has_history.load(Ordering::Acquire),
+            generation.skills.mappings(),
+        )?;
+        let mut notifications = self.events();
+        route::execute(self, &generation, prepared).await?;
+        // Check the observed state even if native accepted an update with no effective change.
+        tokio::time::timeout(Duration::from_secs(5), async {
+            loop {
+                self.recovery.ready()?;
+                if !Arc::ptr_eq(&generation, &self.current()?) {
+                    return Err(Fault::unknown(
+                        "The execution environment changed while updating session settings.",
+                    )
+                    .into());
+                }
+                let current = self.current_settings()?;
+                if settings
+                    .mode
+                    .as_ref()
+                    .is_none_or(|mode| mode == &current.mode)
+                    && settings
+                        .model
+                        .as_ref()
+                        .is_none_or(|model| model == &current.model)
+                    && settings
+                        .effort
+                        .as_ref()
+                        .is_none_or(|effort| current.effort.as_ref() == Some(effort))
+                    && settings.service_tier.as_deref().is_none_or(|tier| {
+                        current
+                            .service_tier
+                            .as_deref()
+                            .is_some_and(|actual| same_service_tier(actual, tier))
+                    })
+                {
+                    return Ok(());
+                }
+                if let Err(RecvError::Closed) = notifications.recv().await {
+                    return Err(ClientError::RemoteResponse);
+                }
+            }
+        })
+        .await
+        .map_err(|_| {
+            Fault::new(
+                "SETTINGS_UNCONFIRMED",
+                "Codex did not confirm the session settings.",
+            )
+        })?
     }
 
     pub(crate) async fn interrupt(&self, turn: &str) -> Result<()> {

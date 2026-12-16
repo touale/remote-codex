@@ -5,6 +5,7 @@ import { IconButton, Modal } from '../ui/controls';
 import { Limits } from '../usage/Limits';
 import { useSessionUsage } from '../usage/session';
 import { goalLabels } from './composer/GoalProgress';
+import { speedLabel } from './composer/model';
 import { permissionLabel } from './permissions';
 import { duration } from './time';
 export function SessionStatus({
@@ -66,6 +67,13 @@ export function SessionStatus({
           )}
           {row('Workspace', `${chat.server} · ${chat.session.cwd}`)}
           {row('Model', `${chat.settings.model}${chat.settings.effort ? ` · ${chat.settings.effort}` : ''}`)}
+          {row(
+            'Speed',
+            speedLabel(
+              chat.settings.service_tier,
+              chat.models.find((model) => model.id === chat.settings.model)?.fast_tier,
+            ),
+          )}
           {row('Provider', status.provider ?? 'Unavailable')}
           {row('Mode', chat.composerMode === 'goal' ? 'Goal' : chat.settings.mode === 'plan' ? 'Plan' : 'Code')}
           {row('Permissions', permissionLabel(chat.settings))}

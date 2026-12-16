@@ -111,11 +111,9 @@ fn mismatched_setting(
             let actual = &current[*key];
             // Clearing the tier can be reported as the explicit native "default" tier.
             match (*key, actual, value) {
-                ("serviceTier", Value::Null, Value::String(tier))
-                | ("serviceTier", Value::String(tier), Value::Null)
-                    if tier == "default" =>
-                {
-                    false
+                ("serviceTier", Value::String(tier), Value::Null) if tier == "default" => false,
+                ("serviceTier", Value::String(actual), Value::String(requested)) => {
+                    !crate::desktop::same_service_tier(actual, requested)
                 }
                 _ => actual != value,
             }
@@ -173,6 +171,19 @@ mod tests {
                 Some(key)
             );
         }
+        current["serviceTier"] = json!("priority");
+        let mut requested_fast = requested.clone();
+        requested_fast["serviceTier"] = json!("fast");
+        assert_eq!(
+            mismatched_setting(&current, &requested_fast, &sandbox, "/workspace"),
+            None
+        );
+        current["serviceTier"] = Value::Null;
+        requested_fast["serviceTier"] = json!("default");
+        assert_eq!(
+            mismatched_setting(&current, &requested_fast, &sandbox, "/workspace"),
+            Some("serviceTier")
+        );
         assert_eq!(
             mismatched_setting(&json!({}), &requested, &sandbox, "/workspace"),
             Some("cwd")

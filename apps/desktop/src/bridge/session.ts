@@ -58,6 +58,7 @@ export type SessionAction =
         mode?: Settings['mode'];
         model?: string;
         effort?: string;
+        service_tier?: string;
         permissions?: 'workspace' | 'full_access';
         reviewer?: 'user' | 'auto_review';
       };

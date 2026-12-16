@@ -1,6 +1,6 @@
 use super::{LocalRuntime, route};
 use crate::{ClientError, Result};
-use remote_codex_adapter::{events, goals};
+use remote_codex_adapter::goals;
 use remote_codex_core::{
     goals::{CollaborationMode, Goal, GoalAction, GoalStatus},
     session::{SessionEvent, SessionSettings},
@@ -33,7 +33,7 @@ impl LocalRuntime {
             .send(SessionEvent::GoalChanged { goal: goal.clone() });
         Ok(goal)
     }
-    fn idle(&self) -> Result<()> {
+    pub(super) fn idle(&self) -> Result<()> {
         if self
             .intent
             .lock()
@@ -43,7 +43,7 @@ impl LocalRuntime {
         {
             return Err(Fault::new(
                 "TURN_ACTIVE",
-                "Stop the current turn before changing mode or starting a goal.",
+                "Stop the current turn before changing session settings or starting a goal.",
             )
             .into());
         }
@@ -74,7 +74,7 @@ impl LocalRuntime {
         if matches!(action, GoalAction::Resume)
             && self.current_settings()?.mode == CollaborationMode::Plan
         {
-            self.change_mode_locked(SessionSettings {
+            self.update_settings_locked(SessionSettings {
                 mode: Some(CollaborationMode::Agent),
                 ..Default::default()
             })
@@ -106,7 +106,7 @@ impl LocalRuntime {
         }
         Ok(goal)
     }
-    async fn pause_goal_locked(&self) -> Result<()> {
+    pub(super) async fn pause_goal_locked(&self) -> Result<()> {
         let active = self
             .intent
             .lock()
@@ -208,75 +208,6 @@ impl LocalRuntime {
         if intent.resume_goal.as_ref() == Some(&objective) {
             intent.resume_goal = None;
         }
-        Ok(())
-    }
-    pub(super) async fn change_mode(&self, settings: SessionSettings) -> Result<()> {
-        let _gate = self.goal_gate.lock().await;
-        self.change_mode_locked(settings).await
-    }
-    async fn change_mode_locked(&self, mut settings: SessionSettings) -> Result<()> {
-        self.idle()?;
-        let mode = settings.mode.take().ok_or(ClientError::RemoteResponse)?;
-        if mode == CollaborationMode::Plan {
-            self.intent
-                .lock()
-                .map_err(|_| ClientError::RemoteResponse)?
-                .resume_goal = None;
-            self.pause_goal_locked().await?;
-        }
-        let generation = self.current()?;
-        let mut snapshot = self
-            .intent
-            .lock()
-            .map_err(|_| ClientError::RemoteResponse)?
-            .settings
-            .clone();
-        if let Some(model) = &settings.model {
-            snapshot["model"] = json!(model);
-        }
-        if let Some(effort) = &settings.effort {
-            snapshot["effort"] = json!(effort);
-        }
-        let mut params = events::settings(&self.binding.session.id, settings);
-        params["collaborationMode"] = goals::mode(&snapshot, mode);
-        let expected_mode = params["collaborationMode"]["mode"].clone();
-        let prepared = generation.native.prepare(
-            "thread/settings/update",
-            params,
-            self.has_history.load(Ordering::Acquire),
-            generation.skills.mappings(),
-        )?;
-        let mut notifications = generation.native.subscribe();
-        route::execute(self, &generation, prepared).await?;
-        let confirmed = tokio::time::timeout(std::time::Duration::from_secs(5), async {
-            loop {
-                let event = notifications
-                    .recv()
-                    .await
-                    .map_err(|_| ClientError::RemoteResponse)?;
-                if event["method"] == "thread/settings/updated"
-                    && event["params"]["threadId"] == self.binding.session.id
-                    && event["params"]["threadSettings"]["collaborationMode"]["mode"]
-                        == expected_mode
-                {
-                    return Ok::<_, ClientError>(event["params"]["threadSettings"].clone());
-                }
-            }
-        })
-        .await
-        .map_err(|_| {
-            Fault::new(
-                "SETTINGS_UNCONFIRMED",
-                "Codex did not confirm the mode change.",
-            )
-        })??;
-        self.intent
-            .lock()
-            .map_err(|_| ClientError::RemoteResponse)?
-            .settings = confirmed.clone();
-        let _ = self.events.send(SessionEvent::SettingsChanged {
-            settings: remote_codex_adapter::desktop::settings(&confirmed),
-        });
         Ok(())
     }
 }

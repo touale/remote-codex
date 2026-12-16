@@ -65,6 +65,7 @@ pub(crate) fn prepare_thread(
             "summary",
             "serviceTier",
             "approvalsReviewer",
+            "environments",
         ][..]
     } else {
         &[
@@ -82,9 +83,14 @@ pub(crate) fn prepare_thread(
             "sandboxPolicy",
             "approvalPolicy",
             "approvalsReviewer",
+            "environments",
         ][..]
     };
     known_fields(params, fields)?;
+    // Native frontends can serialize an unset environment selection as null.
+    if !params["environments"].is_null() {
+        return Err(invalid());
+    }
     if params["threadId"].as_str() != Some(&binding.session.id) {
         return Err(Fault::new(
             "SESSION_MISMATCH",

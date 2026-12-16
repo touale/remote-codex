@@ -58,7 +58,11 @@ impl Drop for NativeAccount {
 
 impl Thread {
     pub async fn models(&self) -> Result<Vec<ModelOption>, Fault> {
-        Ok(crate::defaults::catalog(&self.codex.engine).await?.models)
+        Ok(
+            crate::defaults::catalog(&self.codex.engine, Some(&self.binding.session.id))
+                .await?
+                .models,
+        )
     }
     pub async fn mcp_status(&self) -> Result<Vec<McpStatus>, Fault> {
         let value = self
@@ -91,10 +95,14 @@ pub fn settings(value: &Value) -> ConfirmedSettings {
         },
         model: text(value, "model"),
         effort: value["effort"].as_str().map(str::to_owned),
+        service_tier: value["serviceTier"].as_str().map(str::to_owned),
         full_access: value["sandboxPolicy"]["type"] == "dangerFullAccess",
         approval_policy: value["approvalPolicy"].as_str().unwrap_or("custom").into(),
         reviewer: value["approvalsReviewer"].as_str().unwrap_or("user").into(),
     }
+}
+pub fn same_service_tier(left: &str, right: &str) -> bool {
+    left == right || matches!((left, right), ("fast", "priority") | ("priority", "fast"))
 }
 pub use crate::tools::project as tool;
 fn text(value: &Value, key: &str) -> String {

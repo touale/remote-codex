@@ -16,9 +16,15 @@ export interface ComposerState {
     mode: 'agent' | 'plan';
     model: string | null;
     effort: string | null;
+    service_tier?: string | null;
     full_access: boolean | null;
     approval_policy: string | null;
     reviewer: string | null;
   };
 }
 export type RequestedSettings = Extract<SessionAction, { action: 'settings' }>['settings'];
+
+export function speedLabel(tier?: string | null, fastTier?: string | null) {
+  if (!tier || tier === 'default') return 'Standard';
+  return tier === fastTier || tier === 'priority' || tier === 'fast' ? 'Fast' : tier;
+}

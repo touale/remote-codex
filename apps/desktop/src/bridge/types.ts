@@ -33,6 +33,7 @@ export interface Settings {
   mode: 'agent' | 'plan';
   model: string;
   effort: string | null;
+  service_tier?: string | null;
   full_access: boolean;
   approval_policy: string;
   reviewer: string;
@@ -43,6 +44,7 @@ export interface Model {
   description: string;
   efforts: string[];
   default_effort: string;
+  fast_tier?: string | null;
 }
 export interface SessionDefaults {
   settings: Settings;

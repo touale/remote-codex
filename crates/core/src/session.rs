@@ -43,6 +43,7 @@ pub struct SessionSettings {
     pub mode: Option<crate::goals::CollaborationMode>,
     pub model: Option<String>,
     pub effort: Option<String>,
+    pub service_tier: Option<String>,
     pub permissions: Option<PermissionPreset>,
     pub reviewer: Option<ApprovalsReviewer>,
 }

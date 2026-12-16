@@ -258,6 +258,9 @@ pub fn settings(thread: &str, options: SessionSettings) -> Value {
     if let Some(effort) = options.effort {
         value["effort"] = json!(effort);
     }
+    if let Some(tier) = options.service_tier {
+        value["serviceTier"] = json!(tier);
+    }
     if let Some(preset) = options.permissions {
         let (permissions, approval) = match preset {
             PermissionPreset::Workspace => (":workspace", "on-request"),
