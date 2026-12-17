@@ -4,7 +4,7 @@ use std::{
     path::{Path, PathBuf},
     time::Duration,
 };
-use tokio::io::{AsyncRead, AsyncWriteExt};
+use tokio::io::AsyncRead;
 
 #[cfg(unix)]
 mod askpass;
@@ -74,30 +74,20 @@ impl SshTransport {
         input: impl AsyncRead + Unpin,
         progress: impl Fn(u64),
     ) -> Result<String> {
-        let mut process = self.execute(endpoint, remote_command).await?;
-        let mut stdin = process.stdin.take().ok_or(ClientError::RemoteResponse)?;
-        let stdout = process.stdout.take().ok_or(ClientError::RemoteResponse)?;
-        let stderr = process.stderr.take().ok_or(ClientError::RemoteResponse)?;
-        let operation = async {
-            let send = async {
-                transfer::copy_with_progress(input, &mut stdin, progress).await?;
-                stdin.shutdown().await?;
-                Result::Ok(())
-            };
-            let (_, output, diagnostic) =
-                tokio::try_join!(send, capture::bounded(stdout), capture::bounded(stderr))?;
-            let code = process.wait().await?;
-            if code != 0 {
-                return Err(ClientError::Ssh(code));
-            }
-            if !diagnostic.is_empty() {
-                eprint!("{}", String::from_utf8_lossy(&diagnostic));
-            }
-            String::from_utf8(output).map_err(|_| ClientError::RemoteResponse)
-        };
-        tokio::time::timeout(Duration::from_secs(300), operation)
-            .await
-            .map_err(|_| ClientError::Timeout)?
+        let process = self.execute(endpoint, remote_command).await?;
+        let output = tokio::time::timeout(
+            Duration::from_secs(300),
+            capture::exchange(process, input, progress),
+        )
+        .await
+        .map_err(|_| ClientError::Timeout)??;
+        if output.status != 0 {
+            return Err(ClientError::Ssh(output.status));
+        }
+        if !output.stderr.is_empty() {
+            eprint!("{}", String::from_utf8_lossy(&output.stderr));
+        }
+        String::from_utf8(output.stdout).map_err(|_| ClientError::RemoteResponse)
     }
 }
 
