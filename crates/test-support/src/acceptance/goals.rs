@@ -3,11 +3,15 @@ use remote_codex_client::{
     application::{GoalAction, GoalStatus},
     session::{EnvironmentState, PermissionPreset, SessionEvent, SessionSettings},
 };
-use remote_codex_test_support::{ProbeResult, model::function};
+use remote_codex_test_support::{
+    ProbeResult,
+    model::{function, message},
+};
 use serde_json::json;
 use std::time::Duration;
 
 pub(super) async fn exercise(context: &Context) -> ProbeResult<()> {
+    recover_with_changed_skill(context).await?;
     for restart in [false, true] {
         recover(context, restart).await?;
     }
@@ -116,5 +120,99 @@ async fn recover(context: &Context, restart: bool) -> ProbeResult<()> {
     eprintln!(
         "goal recovery (restart={restart}): manual resume kept the active turn; interrupted goal resumed and stopped at budget; command ran once"
     );
+    Ok(())
+}
+
+async fn recover_with_changed_skill(context: &Context) -> ProbeResult<()> {
+    let skills = context.environment.home.join("skills");
+    std::fs::create_dir_all(&skills)?;
+    let skill = tempfile::Builder::new()
+        .prefix("skill-recovery-")
+        .tempdir_in(skills)?;
+    let file = skill.path().join("SKILL.md");
+    let header =
+        "---\nname: skill-recovery\ndescription: Inspect this workspace after recovery.\n---\n";
+    std::fs::write(&file, format!("{header}Baseline instructions.\n"))?;
+    let session = headless::open(context, None, false).await?;
+    session
+        .settings(SessionSettings {
+            permissions: Some(PermissionPreset::FullAccess),
+            ..Default::default()
+        })
+        .await?;
+    let objective = "Verify the updated Skill after the execution service restarts.";
+    context.model.script([function("exec_command", json!({"cmd":"printf once >> skill-recovery-count; sleep 20","workdir":context.environment.workspace,"yield_time_ms":10000}),None)])?;
+    session
+        .goal(GoalAction::Set {
+            objective: objective.into(),
+            token_budget: None,
+        })
+        .await?;
+    tokio::time::timeout(Duration::from_secs(20), async {
+        while context.environment.absent("skill-recovery-count").await? {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        Ok::<_, Box<dyn std::error::Error + Send + Sync>>(())
+    })
+    .await??;
+
+    let before = context.model.requests()?.len();
+    let mut events = session.events();
+    std::fs::write(&file, format!("{header}RECONCILED_SKILL_FIXTURE\n"))?;
+    context.environment.stop_service().await?;
+    let warned = tokio::time::timeout(Duration::from_secs(60), async {
+        let mut warned = false;
+        loop {
+            match events.recv().await? {
+                SessionEvent::Warning { message } => {
+                    warned |= message.contains("Skill resources changed");
+                }
+                SessionEvent::EnvironmentChanged {
+                    state: EnvironmentState::Ready,
+                } => {
+                    return Ok::<_, Box<dyn std::error::Error + Send + Sync>>(warned);
+                }
+                SessionEvent::EnvironmentChanged {
+                    state: EnvironmentState::ActionRequired { code, message },
+                } => {
+                    return Err(format!("Skill recovery requires action: {code}: {message}").into());
+                }
+                _ => {}
+            }
+        }
+    })
+    .await??;
+    let paused = session.snapshot()?.goal;
+    if !warned
+        || paused
+            .is_none_or(|goal| goal.status != GoalStatus::Paused || goal.objective != objective)
+        || context.model.requests()?.len() != before
+    {
+        return Err("Skill recovery must leave the goal paused in the open session".into());
+    }
+    let cache =
+        super::environment::quote(&format!("{}/service/skills", context.environment.workspace))?;
+    let refreshed = context
+        .environment
+        .command(&format!(
+            "grep -Fl RECONCILED_SKILL_FIXTURE {cache}/*/SKILL.md"
+        ))
+        .await?;
+    context.model.script([
+        function("update_goal", json!({"status":"complete"}), None),
+        message("The refreshed Skill goal is complete."),
+    ])?;
+    session.goal(GoalAction::Resume).await?;
+    context.model.wait_for(before + 2).await?;
+    let requests = context.model.requests()?;
+    if refreshed.trim().is_empty()
+        || requests.len() != before + 2
+        || !requests[before].to_string().contains(refreshed.trim())
+        || context.environment.read("skill-recovery-count").await? != "once"
+    {
+        return Err("manual goal resume did not use the refreshed Skills exactly once".into());
+    }
+    session.close().await;
+    eprintln!("Skill recovery: updated resources loaded; the goal was paused until manual resume");
     Ok(())
 }

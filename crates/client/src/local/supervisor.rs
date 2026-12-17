@@ -90,14 +90,19 @@ impl LocalRuntime {
                         )
                         .into());
                     }
+                    let skills_changed = generation.skills.changed_since(&old.skills);
                     let generation = Arc::new(generation);
                     {
+                        let _goal = self.goal_gate.lock().await;
                         let mut intent = self
                             .intent
                             .lock()
                             .map_err(|_| ClientError::RemoteResponse)?;
                         intent.goal = goal.clone();
                         intent.goal_revision = intent.goal_revision.wrapping_add(1);
+                        if skills_changed {
+                            intent.clear_continuation();
+                        }
                     }
                     let _ = self.events.send(SessionEvent::GoalChanged { goal });
                     *self
@@ -108,7 +113,15 @@ impl LocalRuntime {
                         reason: "execution environment restored".into(),
                     });
 
-                    self.announce("Execution environment restored. Checking interrupted work…");
+                    if skills_changed {
+                        let message = "Execution environment restored. Skill resources changed. Automatic continuation is paused.";
+                        self.announce(message);
+                        let _ = self.events.send(SessionEvent::Warning {
+                            message: message.into(),
+                        });
+                    } else {
+                        self.announce("Execution environment restored. Checking interrupted work…");
+                    }
                     return Ok(generation);
                 }
                 Err(fault) => error = fault,

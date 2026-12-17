@@ -1,14 +1,21 @@
 use super::*;
-use std::{fs, os::unix::fs::PermissionsExt};
+use std::fs;
 
-fn prepared(path: &Path) -> Result<SkillMap> {
-    Ok(SkillMap {
-        digests: scan(vec![path.to_path_buf()], None)?
+fn catalog(paths: &[&Path]) -> BTreeMap<PathBuf, bool> {
+    paths
+        .iter()
+        .map(|path| (path.to_path_buf(), true))
+        .collect()
+}
+
+fn prepared(bundles: BTreeMap<String, Bundle>) -> SkillMap {
+    SkillMap {
+        digests: bundles
             .into_iter()
             .map(|(path, bundle)| (path, bundle.digest))
             .collect(),
         ..SkillMap::default()
-    })
+    }
 }
 
 #[test]
@@ -17,61 +24,66 @@ fn recovery_keeps_bound_resources_when_the_catalog_grows_or_omits_them() -> Resu
     let original = root.path().join("original/SKILL.md");
     fs::create_dir(original.parent().ok_or(ClientError::PrivatePath)?)?;
     fs::write(&original, "original instructions")?;
-    let expected = prepared(&original)?;
+    let expected = prepared(scan(catalog(&[&original]), SkillPreparation::Current)?);
     let added = root.path().join("late-plugin/SKILL.md");
     fs::create_dir(added.parent().ok_or(ClientError::PrivatePath)?)?;
     fs::write(&added, "new plugin instructions")?;
-    let expanded = scan(vec![original.clone(), added.clone()], Some(&expected))?;
+    let recovery = SkillPreparation::Recovery(&expected);
+    let expanded = scan(catalog(&[&original, &added]), recovery)?;
     assert_eq!(expanded.len(), 2);
-    let omitted = scan(vec![added], Some(&expected))?;
+    assert!(!prepared(expanded).changed_since(&expected));
+    let omitted = scan(catalog(&[&added]), recovery)?;
     assert_eq!(omitted.len(), 2);
-    assert_eq!(
-        omitted[original.to_str().ok_or(ClientError::PrivatePath)?].digest,
-        expanded[original.to_str().ok_or(ClientError::PrivatePath)?].digest
-    );
-    // Rewriting identical bytes must not turn an mtime change into SKILLS_CHANGED.
+    assert!(!prepared(omitted).changed_since(&expected));
     fs::write(&original, "original instructions")?;
-    assert_eq!(scan(Vec::new(), Some(&expected))?.len(), 1);
+    assert!(!prepared(scan(BTreeMap::new(), recovery)?).changed_since(&expected));
     Ok(())
 }
 
 #[test]
-fn recovery_rejects_changed_or_missing_bound_resources() -> Result<()> {
+fn recovery_reconciles_changed_disabled_and_missing_resources() -> Result<()> {
     let root = tempfile::tempdir()?;
     let path = root.path().join("SKILL.md");
     let script = root.path().join("run.sh");
     fs::write(&path, "instructions")?;
     fs::write(&script, "echo original")?;
-    fs::set_permissions(&script, fs::Permissions::from_mode(0o644))?;
-    let expected = prepared(&path)?;
-    let rejected = || {
-        assert!(scan(Vec::new(), Some(&expected)).err().is_some_and(|e| {
-            e.code() == "SKILLS_CHANGED" && e.to_string().contains(&path.to_string_lossy()[..])
-        }));
-    };
+    let expected = prepared(scan(catalog(&[&path]), SkillPreparation::Current)?);
+    let recovery = SkillPreparation::Recovery(&expected);
 
     fs::write(&script, "echo modified")?;
-    rejected();
+    let refreshed = prepared(scan(catalog(&[&path]), recovery)?);
+    assert_eq!(refreshed.digests.len(), 1);
+    assert!(refreshed.changed_since(&expected));
+    assert!(scan(BTreeMap::new(), recovery)?.is_empty());
+    assert!(
+        scan(catalog(&[&path]), SkillPreparation::Bound(&expected))
+            .err()
+            .is_some_and(|e| e.code() == "SKILLS_CHANGED"
+                && e.to_string().contains(&*path.to_string_lossy()))
+    );
+
     fs::write(&script, "echo original")?;
-    fs::set_permissions(&script, fs::Permissions::from_mode(0o755))?;
-    rejected();
-    fs::set_permissions(&script, fs::Permissions::from_mode(0o644))?;
-    fs::remove_file(&script)?;
-    rejected();
-    fs::write(&script, "echo original")?;
-    fs::set_permissions(&script, fs::Permissions::from_mode(0o644))?;
+    let disabled = prepared(scan(BTreeMap::from([(path.clone(), false)]), recovery)?);
+    assert!(disabled.digests.is_empty());
+    assert!(disabled.changed_since(&expected));
+
     fs::remove_file(&path)?;
-    rejected();
+    let missing = prepared(scan(catalog(&[&path]), recovery)?);
+    assert!(missing.digests.is_empty());
+    assert!(missing.changed_since(&expected));
     Ok(())
 }
 
+#[cfg(unix)]
 #[test]
 fn bundle_rejects_links_and_omits_credential_files() -> Result<()> {
     let root = tempfile::tempdir()?;
     fs::write(root.path().join("SKILL.md"), "instructions")?;
     fs::write(root.path().join(".env"), "secret")?;
     assert_eq!(manifest(root.path())?.len(), 1);
+    let path = root.path().join("SKILL.md");
+    let expected = prepared(scan(catalog(&[&path]), SkillPreparation::Current)?);
     std::os::unix::fs::symlink("/etc/passwd", root.path().join("outside"))?;
-    assert!(manifest(root.path()).is_err());
+    assert!(scan(catalog(&[&path]), SkillPreparation::Recovery(&expected)).is_err());
     Ok(())
 }

@@ -1,7 +1,7 @@
 //! Native collaboration/goal wire details stay in the versioned adapter.
-use crate::thread::Thread;
+use crate::thread::{Codex, Thread};
 use remote_codex_core::{
-    goals::{CollaborationMode, Goal, GoalAction, Plan, PlanStep},
+    goals::{CollaborationMode, Goal, GoalAction, GoalStatus, Plan, PlanStep},
     session::SessionEvent,
 };
 use remote_codex_protocol::Fault;
@@ -46,34 +46,37 @@ pub fn read(value: &Value) -> Result<Option<Goal>, Fault> {
     serde_json::from_value(value["goal"].clone())
         .map_err(|_| Fault::new("INVALID_NATIVE_GOAL", "Codex returned an invalid goal."))
 }
-impl Thread {
-    pub async fn pause_goal_for_recovery(&self) -> Result<(), Fault> {
+impl Codex {
+    pub async fn pause_goal_for_recovery(&self, thread: &str) -> Result<(), Fault> {
         if self
-            .goal()
+            .goal(thread)
             .await?
-            .is_some_and(|g| g.status == remote_codex_core::goals::GoalStatus::Active)
+            .is_some_and(|goal| goal.status == GoalStatus::Active)
         {
-            self.codex
-                .engine
-                .call(
-                    "thread/goal/set",
-                    json!({"threadId":self.binding.session.id,"status":"paused"}),
-                )
-                .await?;
+            let (method, params) = params(thread, GoalAction::Pause)?;
+            let paused = read(&self.engine.call(method, params).await?)?;
+            if !paused.is_some_and(|goal| goal.status == GoalStatus::Paused) {
+                return Err(Fault::new(
+                    "GOAL_RECOVERY_UNCONFIRMED",
+                    "Codex did not confirm that the interrupted goal was paused.",
+                ));
+            }
         }
         Ok(())
     }
-    pub async fn goal(&self) -> Result<Option<Goal>, Fault> {
+    async fn goal(&self, thread: &str) -> Result<Option<Goal>, Fault> {
         read(
             &self
-                .codex
                 .engine
-                .call(
-                    "thread/goal/get",
-                    json!({"threadId":self.binding.session.id}),
-                )
+                .call("thread/goal/get", json!({"threadId":thread}))
                 .await?,
         )
+    }
+}
+
+impl Thread {
+    pub async fn goal(&self) -> Result<Option<Goal>, Fault> {
+        self.codex.goal(&self.binding.session.id).await
     }
 }
 pub fn mode(settings: &Value, mode: CollaborationMode) -> Value {

@@ -120,6 +120,12 @@ impl Intent {
         self.cancelled.as_deref() == Some(turn)
     }
 
+    pub(super) fn clear_continuation(&mut self) {
+        self.interrupted = None;
+        self.episode = None;
+        self.resume_goal = None;
+    }
+
     pub(super) fn continuation(&mut self, rebuilt: bool) -> Option<(String, String)> {
         if self.pending_message.is_some() {
             return None;

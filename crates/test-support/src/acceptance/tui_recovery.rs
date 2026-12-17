@@ -65,52 +65,6 @@ pub(super) async fn exercise(context: &Context) -> ProbeResult<()> {
         return Err(format!("TUI outage: {error}: {}", terminal.diagnostics()).into());
     }
 
-    // A real change to a previously bound resource still blocks recovery.
-    let skill_directories = format!(
-        "cd {} && find skills skill-staging -type d | sort",
-        super::environment::quote(&format!("{}/service", context.environment.workspace))?
-    );
-    let before_upload = context.environment.command(&skill_directories).await?;
-    std::fs::write(
-        skill.join("SKILL.md"),
-        "---\nname: recovery-probe\ndescription: Verify explicit Skill reload after interruption.\n---\nInspect existing results before continuing.\n",
-    )?;
-    context.environment.stop_service().await?;
-    terminal.wait_for("SKILLS_CHANGED").await?;
-    let blocked = context.model.requests()?.len();
-    let previous_errors = terminal
-        .diagnostics()
-        .matches("Failed to start turn")
-        .count();
-    terminal
-        .type_command("Continue after the interruption.")
-        .await?;
-    tokio::time::timeout(Duration::from_secs(45), async {
-        loop {
-            let output = terminal.diagnostics();
-            if output.matches("Failed to start turn").count() > previous_errors
-                && output
-                    .rsplit_once("Failed to start turn")
-                    .is_some_and(|(_, error)| error.contains("SKILLS_CHANGED"))
-            {
-                break;
-            }
-            tokio::time::sleep(Duration::from_millis(50)).await;
-        }
-    })
-    .await
-    .map_err(|_| {
-        format!(
-            "blocked TUI recovery lost its cause: {}",
-            terminal.diagnostics()
-        )
-    })?;
-    if context.model.requests()?.len() != blocked {
-        return Err("blocked TUI recovery submitted a turn".into());
-    }
-    if context.environment.command(&skill_directories).await? != before_upload {
-        return Err("changed Skill resources were uploaded before recovery rejected them".into());
-    }
     terminal.type_command("/quit").await?;
     let status = terminal.wait_exit().await?;
     let diagnostics = terminal.diagnostics();
@@ -121,39 +75,6 @@ pub(super) async fn exercise(context: &Context) -> ProbeResult<()> {
     if status != Some(0) || !diagnostics.contains(&format!("Resume: remote-codex resume {id}")) {
         return Err(format!("TUI recovery failed: {diagnostics}").into());
     }
-
-    let mut resumed = tui::start(context, &["resume", &id])?;
-    resumed.wait_for("OpenAI Codex").await?;
-    context.model.script([function(
-        "exec_command",
-        json!({"cmd":"printf resumed > tui-skill-resume", "workdir":context.environment.workspace}),
-        None,
-    )])?;
-    resumed
-        .type_command("Verify execution with the current Skills.")
-        .await?;
-    context.model.wait_for(blocked + 2).await?;
-    if context.environment.read("tui-skill-resume").await? != "resumed"
-        || !context
-            .model
-            .requests()?
-            .last()
-            .is_some_and(|r| r.to_string().contains("recovery-probe/SKILL.md"))
-    {
-        return Err(
-            "explicit resume did not apply the current Skills and restore execution".into(),
-        );
-    }
-    resumed.type_command("/quit").await?;
-    if resumed.wait_exit().await? != Some(0) {
-        return Err(resumed.diagnostics().into());
-    }
-    std::fs::write(
-        context.environment.args.output.join("tui-skill-resume.txt"),
-        resumed.diagnostics(),
-    )?;
-    eprintln!(
-        "TUI recovery: catalog additions preserved execution; changed resources blocked uploads and new turns; explicit resume applied them"
-    );
+    eprintln!("TUI recovery: catalog additions preserved execution; the session exited normally");
     Ok(())
 }

@@ -1,4 +1,5 @@
 //! Exercise paginated resume against native Codex with synthetic, interrupted history.
+use remote_codex_adapter::engine::Engine;
 use remote_codex_adapter::program::Launch;
 use remote_codex_adapter::thread::{Codex, Creation, OpenSource, OpenThread, Prepared, Thread};
 use remote_codex_core::session::SessionBinding;
@@ -19,8 +20,19 @@ async fn resume_fork_and_revert_preserve_paginated_history_and_paused_goal() -> 
         "model=\"gpt-6-astra\"\nmodel_provider=\"offline\"\n[model_providers.offline]\nname=\"Offline\"\nbase_url=\"http://127.0.0.1:9/v1\"\nwire_api=\"responses\"\nrequires_openai_auth=false\n[analytics]\nenabled=false\n",
     )?;
     history(home.path())?;
+    let objective = "Keep this synthetic goal paused";
+    let (engine, _) = Engine::local(&program, home.path()).await?;
+    let active = engine
+        .call(
+            "thread/goal/set",
+            json!({"threadId":ID,"objective":objective,"status":"active","tokenBudget":40000}),
+        )
+        .await;
+    engine.shutdown().await;
+    assert_eq!(active?["goal"]["status"], "active");
     let codex = Codex::start(&program, home.path()).await?;
     let result = async {
+        codex.pause_goal_for_recovery(ID).await?;
         let opened = codex
             .open(OpenThread {
                 environment: "local",
@@ -51,14 +63,10 @@ async fn resume_fork_and_revert_preserve_paginated_history_and_paused_goal() -> 
             "disabledPluginIds":["fixture.plugin"]}),
         )
         .await?;
-        call(
-            &thread,
-            "thread/goal/set",
-            json!({"threadId":ID,
-            "objective":"Keep this synthetic goal paused", "status":"paused", "tokenBudget":40000}),
-        )
-        .await?;
         let goal = call(&thread, "thread/goal/get", json!({"threadId":ID})).await?;
+        assert_eq!(goal["goal"]["status"], "paused");
+        assert_eq!(goal["goal"]["objective"], objective);
+        assert_eq!(goal["goal"]["tokenBudget"], 40000);
         let resumed = call(
             &thread,
             "thread/resume",

@@ -27,9 +27,7 @@ impl LocalRuntime {
                 .intent
                 .lock()
                 .map_err(|_| ClientError::RemoteResponse)?;
-            intent.interrupted = None;
-            intent.episode = None;
-            intent.resume_goal = None;
+            intent.clear_continuation();
             intent.resend_after_recovery = true;
         }
         self.recovery.retry();
@@ -62,9 +60,7 @@ impl LocalRuntime {
             intent.pending_message = Some(cancel);
             // The user's new instruction replaces automatic continuation, even
             // when reconnecting this time also fails.
-            intent.interrupted = None;
-            intent.episode = None;
-            intent.resume_goal = None;
+            intent.clear_continuation();
         }
         let pending = PendingMessage { runtime: self };
         let mut closed = self.closed.subscribe();

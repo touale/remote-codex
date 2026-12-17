@@ -2,7 +2,7 @@ use super::*;
 use crate::{
     extensions::{
         mcp::{McpPlan, ProjectMcp},
-        skills::SkillMap,
+        skills::{SkillMap, SkillPreparation},
     },
     progress::{PrepareEvent, PrepareStage},
     remote::bridge::Bridge,
@@ -90,8 +90,19 @@ impl Recipe {
             codex
                 .register_environment(&environment, &bridge.url)
                 .await?;
-            let skills =
-                SkillMap::prepare(&codex, &remote, &self.home, progress, expected_skills).await?;
+            let (preparation, recovery_session) = match (source, expected_skills) {
+                (OpenSource::Resume(id), Some(previous)) => {
+                    (SkillPreparation::Recovery(previous), Some((id, previous)))
+                }
+                (_, Some(previous)) => (SkillPreparation::Bound(previous), None),
+                (_, None) => (SkillPreparation::Current, None),
+            };
+            let skills = SkillMap::prepare(&codex, &remote, &self.home, progress, preparation).await?;
+            let skills_changed = recovery_session.is_some_and(|(_, previous)| skills.changed_since(previous));
+            if let Some((id, _)) = recovery_session.filter(|_| skills_changed) {
+                // A cold resume can schedule an active goal as soon as the thread is idle.
+                codex.pause_goal_for_recovery(id).await?;
+            }
             progress(PrepareEvent::Stage(PrepareStage::OpenLocalSession));
             let opened = codex
                 .open(OpenThread {
@@ -128,11 +139,18 @@ impl Recipe {
                     remote_codex_protocol::Fault::unknown(&format!("Codex created thread {id}, but its execution settings could not be validated: {error}. Do not repeat creation automatically."))
                 } else { error }
             })?;
-            if matches!(source, OpenSource::Resume(_)) && expected_skills.is_some() {
-                native.pause_goal_for_recovery().await?;
+            if let Some((id, _)) = recovery_session.filter(|_| !skills_changed) {
+                codex.pause_goal_for_recovery(id).await?;
             }
             permissions.restore(&bridge.channel, &native.binding().session.id, full)?;
             permissions.attach(codex.clone())?;
+            if skills_changed {
+                // Resumed Codex history can still carry the original developer instructions.
+                native.append_developer_context(format!(
+                    "The remote Skill mappings below replace all previous remote Skill mappings for this session. An empty list means no Skill resources are prepared.\n\n{}",
+                    skills.instructions(),
+                )).await?;
+            }
             Ok::<_, ClientError>((native, skills))
         }
         .await;

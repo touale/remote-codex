@@ -19,6 +19,13 @@ pub(crate) struct SkillMap {
     digests: BTreeMap<String, String>,
 }
 
+#[derive(Clone, Copy)]
+pub(crate) enum SkillPreparation<'a> {
+    Current,
+    Bound(&'a SkillMap),
+    Recovery(&'a SkillMap),
+}
+
 struct Bundle {
     root: PathBuf,
     files: Vec<SkillFile>,
@@ -31,10 +38,10 @@ impl SkillMap {
         remote: &Remote,
         home: &Path,
         progress: &(dyn Fn(PrepareEvent) + Send + Sync),
-        expected: Option<&Self>,
+        preparation: SkillPreparation<'_>,
     ) -> Result<Self> {
         progress(PrepareEvent::Stage(PrepareStage::PrepareSkills));
-        let bundles = scan(engine.enabled_skills(home).await?, expected)?;
+        let bundles = scan(engine.skill_catalog(home).await?, preparation)?;
         let mut map = Self::default();
         for (path, bundle) in bundles {
             let Bundle {
@@ -100,6 +107,13 @@ impl SkillMap {
         &self.mappings
     }
 
+    pub(crate) fn changed_since(&self, previous: &Self) -> bool {
+        previous
+            .digests
+            .iter()
+            .any(|(path, digest)| self.digests.get(path) != Some(digest))
+    }
+
     pub(crate) fn instructions(&self) -> String {
         if self.mappings.is_empty() {
             return String::new();
@@ -116,36 +130,48 @@ impl SkillMap {
     }
 }
 
-// Validate every bound resource locally before preparing any remote uploads.
-fn scan(paths: Vec<PathBuf>, expected: Option<&SkillMap>) -> Result<BTreeMap<String, Bundle>> {
-    let mut paths: BTreeSet<PathBuf> = paths.into_iter().collect();
-    // Plugin discovery can finish after skills/list has returned. Retain
-    // resources already referenced by this session even if a fresh catalog
-    // temporarily omits them; Codex still controls which Skills are enabled.
-    if let Some(expected) = expected {
-        paths.extend(expected.digests.keys().map(PathBuf::from));
+// Scan before making any remote changes so invalid bundles cannot cause partial preparation.
+fn scan(
+    catalog: BTreeMap<PathBuf, bool>,
+    preparation: SkillPreparation<'_>,
+) -> Result<BTreeMap<String, Bundle>> {
+    let previous = match preparation {
+        SkillPreparation::Current => None,
+        SkillPreparation::Bound(skills) | SkillPreparation::Recovery(skills) => Some(skills),
+    };
+    let recovering = matches!(preparation, SkillPreparation::Recovery(_));
+    let mut paths: BTreeSet<_> = catalog
+        .iter()
+        .filter(|(_, enabled)| **enabled)
+        .map(|(path, _)| path.clone())
+        .collect();
+    if let Some(previous) = previous {
+        paths.extend(
+            previous
+                .digests
+                .keys()
+                .map(PathBuf::from)
+                .filter(|path| !recovering || catalog.get(path) != Some(&false)),
+        );
     }
     let mut bundles = BTreeMap::new();
     for path in paths {
-        if !path.is_absolute() || !path.is_file() {
+        // Plugins may appear after skills/list returns. Retain an omitted resource
+        // only if it still matches the one that was already prepared for this session.
+        let omitted = recovering && !catalog.contains_key(&path);
+        let bundle = match Bundle::read(&path) {
+            Ok(Some(bundle)) => bundle,
+            Ok(None) => continue,
+            Err(_) if omitted => continue,
+            Err(error) => return Err(error),
+        };
+        let key = path.to_string_lossy().into_owned();
+        if omitted && previous.and_then(|map| map.digests.get(&key)) != Some(&bundle.digest) {
             continue;
         }
-        let Some(root) = path.parent() else {
-            continue;
-        };
-        let root = root.canonicalize()?;
-        let files = manifest(&root)?;
-        let digest = format!("{:x}", Sha256::digest(serde_json::to_vec(&files)?));
-        bundles.insert(
-            path.to_string_lossy().into_owned(),
-            Bundle {
-                root,
-                files,
-                digest,
-            },
-        );
+        bundles.insert(key, bundle);
     }
-    if let Some(expected) = expected {
+    if let SkillPreparation::Bound(expected) = preparation {
         for (path, digest) in &expected.digests {
             if bundles
                 .get(path)
@@ -163,6 +189,25 @@ fn scan(paths: Vec<PathBuf>, expected: Option<&SkillMap>) -> Result<BTreeMap<Str
         }
     }
     Ok(bundles)
+}
+
+impl Bundle {
+    fn read(path: &Path) -> Result<Option<Self>> {
+        if !path.is_absolute() || !path.is_file() {
+            return Ok(None);
+        }
+        let Some(root) = path.parent() else {
+            return Ok(None);
+        };
+        let root = root.canonicalize()?;
+        let files = manifest(&root)?;
+        let digest = format!("{:x}", Sha256::digest(serde_json::to_vec(&files)?));
+        Ok(Some(Self {
+            root,
+            files,
+            digest,
+        }))
+    }
 }
 
 fn manifest(root: &Path) -> Result<Vec<SkillFile>> {

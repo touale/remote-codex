@@ -150,8 +150,9 @@ async fn respond(mut stream: TcpStream, shared: Arc<Shared>) -> ProbeResult<()> 
         if state.requests.len() >= 64 {
             return Err("model request budget exceeded".into());
         }
+        let mut item = state.replies.pop_front().unwrap_or_else(|| message(MARKER));
+        resolve_namespace(&mut item, &request);
         state.requests.push(request);
-        let item = state.replies.pop_front().unwrap_or_else(|| message(MARKER));
         (state.requests.len(), item)
     };
     shared.changed.notify_waiters();
@@ -161,6 +162,34 @@ async fn respond(mut stream: TcpStream, shared: Arc<Shared>) -> ProbeResult<()> 
         .collect::<String>();
     stream.write_all(format!("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{data}", data.len()).as_bytes()).await?;
     Ok(())
+}
+
+// Use the advertised namespace when Codex moves a built-in tool into one.
+fn resolve_namespace(item: &mut Value, request: &Value) {
+    if item["type"] != "function_call" || item.get("namespace").is_some() {
+        return;
+    }
+    let (Some(name), Some(tools)) = (item["name"].as_str(), request["tools"].as_array()) else {
+        return;
+    };
+    if tools
+        .iter()
+        .any(|tool| tool["type"] == "function" && tool["name"] == name)
+    {
+        return;
+    }
+    let mut namespaces = tools
+        .iter()
+        .filter(|tool| {
+            tool["type"] == "namespace"
+                && tool["tools"].as_array().is_some_and(|functions| {
+                    functions.iter().any(|function| function["name"] == name)
+                })
+        })
+        .filter_map(|tool| tool["name"].as_str());
+    if let (Some(namespace), None) = (namespaces.next(), namespaces.next()) {
+        item["namespace"] = json!(namespace);
+    }
 }
 
 pub fn message(text: &str) -> Value {

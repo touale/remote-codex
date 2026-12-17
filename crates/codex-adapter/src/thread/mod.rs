@@ -102,7 +102,7 @@ impl Codex {
         Ok(())
     }
 
-    pub async fn enabled_skills(&self, home: &Path) -> Result<Vec<PathBuf>, Fault> {
+    pub async fn skill_catalog(&self, home: &Path) -> Result<BTreeMap<PathBuf, bool>, Fault> {
         let result = self
             .engine
             .call("skills/list", json!({"cwds":[home],"forceReload":true}))
@@ -112,8 +112,10 @@ impl Codex {
             .into_iter()
             .flatten()
             .flat_map(|group| group["skills"].as_array().into_iter().flatten())
-            .filter(|skill| skill["enabled"] != false)
-            .filter_map(|skill| skill["path"].as_str().map(PathBuf::from))
+            .filter_map(|skill| {
+                let path = PathBuf::from(skill["path"].as_str()?);
+                Some((path, skill["enabled"] != false))
+            })
             .collect())
     }
 
@@ -236,6 +238,19 @@ impl Thread {
 
     pub fn subscribe(&self) -> tokio::sync::broadcast::Receiver<Value> {
         self.codex.engine.subscribe()
+    }
+    pub async fn append_developer_context(&self, text: String) -> Result<(), Fault> {
+        self.codex
+            .engine
+            .call(
+                "thread/inject_items",
+                json!({"threadId":self.binding.session.id,"items":[{
+                    "type":"message","role":"developer",
+                    "content":[{"type":"input_text","text":text}]
+                }]}),
+            )
+            .await?;
+        Ok(())
     }
     pub async fn recovery_recorded(&self, episode: &str) -> Result<bool, Fault> {
         let turns = self
