@@ -5,7 +5,6 @@ button.select-field {
   padding: 0 10px;
   justify-content: space-between;
   border-radius: 8px;
-  font-size: 12px;
   text-align: left;
 }
 .select-field > span:first-child {
@@ -48,7 +47,7 @@ button.select-field {
   min-height: 30px;
   padding: 7px 8px;
   border-radius: 6px;
-  font-size: 12px;
+  font-size: var(--font-size-control);
   cursor: default;
   outline: none;
 }
@@ -60,7 +59,6 @@ button.select-field {
 }
 .select-option small {
   display: block;
-  font-size: 11px;
   margin-top: 3px;
 }
 .select-option[data-state='checked'] {
@@ -77,6 +75,6 @@ button.select-field {
 }
 .select-empty {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-size-control);
   padding: 12px 8px;
 }

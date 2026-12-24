@@ -40,7 +40,7 @@ button.primary:active:not(:disabled) {
 .tooltip {
   padding: 5px 8px;
   border-radius: 6px;
-  font-size: 11px;
+  font-size: var(--font-size-detail);
   color: var(--on-primary);
   background: var(--primary);
   z-index: 100;

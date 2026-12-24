@@ -15,9 +15,6 @@
   flex-wrap: wrap;
   gap: 6px;
 }
-.plan-choices button {
-  font-size: 12px;
-}
 .plan-revision {
   display: flex;
   align-items: center;
@@ -26,7 +23,7 @@
   padding-bottom: 8px;
   border-bottom: 1px solid var(--border);
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-size-control);
 }
 .plan-revision > span {
   flex: 1;
@@ -43,7 +40,7 @@
   padding: 10px 14px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  font-size: 12px;
+  font-size: var(--font-size-control);
 }
 .plan-steps summary {
   cursor: pointer;

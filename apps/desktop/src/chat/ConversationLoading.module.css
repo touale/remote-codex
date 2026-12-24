@@ -5,9 +5,9 @@
   flex: 1;
   min-height: 0;
   width: 100%;
-  max-width: 920px;
+  max-width: var(--conversation-max-width);
   margin: 0 auto;
-  padding: 28px 24px;
+  padding: 28px var(--conversation-gutter);
   overflow: hidden;
 }
 .block {
@@ -40,8 +40,7 @@
 }
 .composer {
   flex: none;
-  width: calc(100% - 40px);
-  max-width: 880px;
+  width: calc(min(100%, var(--conversation-max-width)) - 2 * var(--conversation-gutter));
   margin: 0 auto 16px;
   padding: 20px 16px 12px;
   border: 1px solid var(--border);
@@ -71,12 +70,12 @@
   color: var(--muted);
 }
 .failure h2 {
-  font-size: 14px;
+  font-size: var(--font-size-body);
   font-weight: 500;
   color: var(--text);
 }
 .failure p {
-  font-size: 12px;
+  font-size: var(--font-size-control);
   line-height: 1.6;
   overflow-wrap: anywhere;
 }

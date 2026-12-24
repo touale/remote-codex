@@ -27,8 +27,9 @@
   display: none;
 }
 .product {
-  font-size: 12px;
-  font-weight: 550;
+  font-size: var(--font-size-detail);
+  font-weight: 500;
+  color: var(--muted);
   padding: 8px;
 }
 .dragSpace {
@@ -61,7 +62,8 @@
 .headingToggle {
   width: 100%;
   min-height: 0;
-  padding: 0 14px;
+  justify-content: flex-start;
+  padding: 0 16px;
   border: 0;
   border-radius: 0;
   background: transparent;
@@ -91,6 +93,7 @@
 .context > small {
   flex: 1;
   min-width: 0;
+  font-size: var(--font-size-caption);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -130,7 +133,7 @@
   margin: 0 12px 8px;
   padding: 8px 10px;
   border-radius: 8px;
-  font-size: 12px;
+  font-size: var(--font-size-control);
 }
 .errorBanner > svg {
   flex: none;
@@ -145,6 +148,9 @@
   text-decoration: underline;
 }
 @media (max-width: 1100px) {
+  .context > span {
+    max-width: 100%;
+  }
   .context > small {
     display: none;
   }

@@ -10,7 +10,7 @@
   background: transparent;
   border: none;
   color: var(--muted);
-  font-size: 10px;
+  font-size: var(--font-size-caption);
   font-variant-numeric: tabular-nums;
   padding: 3px 6px;
   min-height: 18px;

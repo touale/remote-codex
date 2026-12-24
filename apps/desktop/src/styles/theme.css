@@ -1,4 +1,11 @@
 :root {
+  --font-size-caption: 12px;
+  --font-size-detail: 13px;
+  --font-size-control: 14px;
+  --font-size-body: 15px;
+  --font-family-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --conversation-max-width: 800px;
+  --conversation-gutter: 24px;
   --status-bar-height: 26px;
   color-scheme: light;
   --canvas: #fff;
@@ -17,7 +24,7 @@
   --success: #258550;
   --shadow: 0 8px 32px #00000014, 0 1px 4px #0000000d;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  font-size: 13px;
+  font-size: var(--font-size-body);
   color: var(--text);
   background: var(--canvas);
   -webkit-font-smoothing: antialiased;
@@ -56,6 +63,7 @@ input,
 select,
 textarea {
   font: inherit;
+  font-size: var(--font-size-control);
 }
 button,
 select {
@@ -102,7 +110,7 @@ small {
   color: var(--muted);
 }
 small {
-  font-size: 11px;
+  font-size: var(--font-size-detail);
 }
 .sr-only {
   position: absolute;

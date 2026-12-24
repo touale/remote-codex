@@ -12,7 +12,7 @@
   gap: 8px;
   min-height: 34px;
   padding: 0 10px;
-  font-size: 11px;
+  font-size: var(--font-size-detail);
   color: var(--muted);
   border-bottom: 1px solid var(--border);
 }
@@ -24,7 +24,6 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  font-size: 11px;
   padding: 3px 6px;
   background: transparent;
 }
@@ -36,7 +35,7 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--font-size-detail);
   padding: 5px 0;
   border-bottom: 1px solid var(--border);
 }
@@ -60,7 +59,7 @@
   padding: 6px 10px;
   color: var(--muted);
   background: var(--surface);
-  font-size: 10px;
+  font-size: var(--font-size-caption);
 }
 .change-hunk span {
   opacity: 0.8;
@@ -77,7 +76,7 @@
   text-align: right;
   padding: 0 7px;
   user-select: none;
-  font-size: 10px;
+  font-size: var(--font-size-caption);
   border-right: 1px solid var(--border);
 }
 .change-row code {

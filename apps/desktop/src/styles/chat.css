@@ -9,12 +9,13 @@
   flex: 1;
   min-height: 0;
   overflow: auto;
+  scrollbar-gutter: stable both-edges;
   overscroll-behavior: contain;
   overflow-anchor: none;
 }
 .messages {
-  padding: 12px 24px 20px;
-  max-width: 920px;
+  padding: 12px var(--conversation-gutter) 20px;
+  max-width: var(--conversation-max-width);
   margin: auto;
   min-height: 100%;
   display: flex;
@@ -24,8 +25,8 @@
   min-height: 220px;
 }
 .message {
-  font-size: 14px;
-  line-height: 1.65;
+  font-size: var(--font-size-body);
+  line-height: 1.6;
   margin: 10px 0;
   overflow-wrap: anywhere;
 }
@@ -37,23 +38,40 @@
 .message.assistant {
   align-self: stretch;
 }
+.message-body > *,
+.message-body :where(h1, h2, h3, h4, h5, h6, p, ul, ol) {
+  margin-block: 0;
+}
+.message-body > * + *,
+.message-body :where(li, blockquote) > * + * {
+  margin-block-start: 12px;
+}
+.message-body :where(h1, h2, h3, h4, h5, h6) + * {
+  margin-block-start: 6px;
+}
+.message-body * + :where(h1, h2, h3, h4, h5, h6) {
+  margin-block-start: 18px;
+}
 .message-body p {
-  margin: 0 0 12px;
+  text-wrap: pretty;
 }
-.message-body p:last-child {
-  margin-bottom: 0;
-}
-.message-body h1,
-.message-body h2,
-.message-body h3 {
-  font-size: 16px;
+.message-body :is(h1, h2, h3, h4, h5, h6) {
+  font-size: 1em;
+  font-weight: 600;
   line-height: 1.4;
-  margin: 18px 0 10px;
+}
+.message-body h1 {
+  font-size: 1.2em;
+}
+.message-body h2 {
+  font-size: calc(1em + 1px);
+}
+.message-body strong {
+  font-weight: 600;
 }
 .message-body ul,
 .message-body ol {
   padding-left: 24px;
-  margin: 8px 0 12px;
 }
 .message-body li {
   margin: 4px 0;
@@ -63,24 +81,24 @@
   padding: 12px;
   border-radius: 10px;
   overflow-x: auto;
-  font-size: 12px;
-  line-height: 1.6;
+  font: var(--font-size-detail) / 1.6 var(--font-family-mono);
 }
 .message-body code {
-  font-family: SFMono-Regular, Menlo, monospace;
+  font-family: var(--font-family-mono);
   font-size: 0.9em;
   background: var(--surface);
   border-radius: 4px;
   padding: 2px 4px;
 }
 .message-body pre code {
+  font-size: inherit;
   background: none;
   padding: 0;
 }
 .message-body table {
   border-collapse: collapse;
   width: 100%;
-  font-size: 12px;
+  font-size: var(--font-size-control);
   display: block;
   overflow-x: auto;
 }
@@ -99,7 +117,7 @@
   display: flex;
   align-items: center;
   gap: 7px;
-  font-size: 12px;
+  font-size: var(--font-size-detail);
   color: var(--muted);
   margin: 14px 0;
 }
@@ -116,10 +134,10 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 12px;
+  font-size: var(--font-size-control);
 }
 .question > p {
-  font-size: 12px;
+  font-size: var(--font-size-control);
   line-height: 1.6;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -132,7 +150,7 @@
   gap: 8px;
   align-items: center;
   padding: 8px 18px;
-  font-size: 12px;
+  font-size: var(--font-size-control);
   color: var(--muted);
 }
 .environment-alert button {
@@ -144,13 +162,13 @@
   justify-content: center;
   align-items: center;
   padding: 16px;
-  font-size: 12px;
+  font-size: var(--font-size-control);
   color: var(--muted);
 }
 .load-history {
   align-self: center;
   background: transparent;
-  font-size: 11px;
+  font-size: var(--font-size-control);
   color: var(--muted);
 }
 
@@ -168,7 +186,7 @@
   display: block;
   text-align: right;
   margin: 5px 10px 0;
-  font-size: 10px;
+  font-size: var(--font-size-caption);
   color: var(--muted);
 }
 .turn-footer {
@@ -176,7 +194,7 @@
   align-items: center;
   gap: 5px;
   color: var(--muted);
-  font-size: 10px;
+  font-size: var(--font-size-caption);
   min-height: 24px;
   margin: 0 0 18px;
 }
@@ -188,7 +206,7 @@
   white-space: pre-wrap;
 }
 .submission-error {
-  font-size: 12px;
+  font-size: var(--font-size-control);
   color: var(--muted);
   padding: 0 0 16px;
 }
@@ -200,7 +218,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 11px;
+  font-size: var(--font-size-detail);
   color: var(--muted);
   margin: 8px 4px;
 }
@@ -209,7 +227,6 @@
 }
 .defaults-error button {
   flex: none;
-  font-size: 11px;
 }
 .message.user {
   position: relative;
@@ -249,6 +266,4 @@
 }
 .message-editor small {
   display: block;
-  color: var(--muted);
-  font-size: 11px;
 }

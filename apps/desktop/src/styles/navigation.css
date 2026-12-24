@@ -20,7 +20,7 @@
   gap: 5px;
   background: transparent;
   border: none;
-  font-size: 11px;
+  font-size: var(--font-size-caption);
   font-weight: 600;
   color: var(--muted);
   padding: 4px;
@@ -48,7 +48,7 @@
   background: transparent;
   border: none;
   padding: 5px 0;
-  font-size: 12px;
+  font-size: var(--font-size-detail);
   outline: none;
 }
 .tree-scroll {
@@ -91,7 +91,7 @@
   min-width: 0;
   flex: 1;
   padding: 0 4px;
-  font-size: 12px;
+  font-size: var(--font-size-detail);
 }
 .tree-label > span:not(.pulse),
 .tree-label > strong {
@@ -105,7 +105,7 @@
   flex: none;
 }
 .tree-label strong {
-  font-weight: 550;
+  font-weight: 500;
 }
 .session-row .tree-label > span:not(.pulse) {
   flex: 1;
@@ -143,14 +143,14 @@
 .new-session-row {
   background: transparent;
   border: none;
-  font-size: 11px;
+  font-size: var(--font-size-detail);
   color: var(--muted);
   margin: 0 0 4px 30px;
   padding: 3px 6px;
 }
 .workspace-path {
   padding: 0 12px 8px;
-  font-size: 10px;
+  font-size: var(--font-size-caption);
   color: var(--muted);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -159,7 +159,7 @@
 .tree-hint {
   padding: 8px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--font-size-detail);
 }
 .file-row .tree-label {
   gap: 5px;
@@ -184,7 +184,6 @@
   border: none;
   background: none;
   width: 100%;
-  font-size: 12px;
 }
 .picker-row span {
   flex: 1;
@@ -193,15 +192,11 @@
 
 .node-detail {
   color: var(--muted);
-  font-size: 10px;
+  font-size: var(--font-size-caption);
   font-weight: 400;
 }
-.server-row .tree-label > strong {
-  flex: 0 0 auto;
-  max-width: calc(100% - 20px);
-}
 .server-row .node-detail {
-  flex: 0 1 auto;
+  flex: 1 1 0;
   text-align: left;
 }
 
@@ -220,6 +215,7 @@
   gap: 8px;
   margin: 10px 0 0;
   padding: 7px 8px;
+  font-size: var(--font-size-detail);
   color: var(--muted);
   background: transparent;
   border: 0;
@@ -252,7 +248,7 @@
 }
 .folder-parent {
   overflow-wrap: anywhere;
-  font-size: 11px;
+  font-size: var(--font-size-detail);
 }
 .workspace-dialog .path-input input,
 .workspace-dialog .picker-row span {
@@ -288,7 +284,7 @@
   border-radius: 7px;
   background: var(--surface);
   box-shadow: 0 3px 12px #0002;
-  font-size: 11px;
+  font-size: var(--font-size-detail);
   z-index: 2;
   pointer-events: none;
   overflow: hidden;

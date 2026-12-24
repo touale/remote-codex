@@ -7,7 +7,7 @@
   padding: 0 10px;
   border-top: 1px solid var(--border);
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--font-size-detail);
   line-height: 16px;
   white-space: nowrap;
 }
@@ -47,7 +47,7 @@
   border-radius: 4px;
   background: transparent;
   color: var(--muted);
-  font-size: 10px;
+  font-size: var(--font-size-caption);
 }
 .bar button:hover:not(:disabled),
 .popover .cancel:hover:not(:disabled) {
@@ -92,7 +92,7 @@
 .popover h2 {
   margin: 0 0 8px;
   color: var(--text);
-  font-size: 12px;
+  font-size: var(--font-size-control);
   font-weight: 550;
 }
 .popover ul {
@@ -105,7 +105,7 @@
   align-items: center;
   gap: 8px;
   min-height: 28px;
-  font-size: 11px;
+  font-size: var(--font-size-detail);
 }
 .popover li .label {
   flex: 1;

@@ -13,7 +13,7 @@
   box-shadow: var(--shadow);
 }
 .menu-item {
-  font-size: 12px;
+  font-size: var(--font-size-control);
   padding: 6px 8px;
   border-radius: 5px;
   cursor: default;
@@ -60,12 +60,12 @@
   margin-bottom: 8px;
 }
 .modal-header h2 {
-  font-size: 16px;
+  font-size: 20px;
   font-weight: 600;
   margin: 0;
 }
 .modal > p {
-  font-size: 12px;
+  font-size: var(--font-size-control);
   line-height: 1.6;
   margin: 0 0 16px;
   white-space: pre-line;
@@ -79,7 +79,7 @@
   min-width: 0;
 }
 .field > span {
-  font-size: 12px;
+  font-size: var(--font-size-control);
   font-weight: 500;
 }
 .field small {
@@ -127,7 +127,7 @@ select[size] {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 12px;
+  font-size: var(--font-size-control);
   margin: 14px 0;
 }
 .check-field input {
@@ -150,7 +150,7 @@ select[size] {
   padding: 8px 10px;
   margin: 8px 0;
   line-height: 1.5;
-  font-size: 12px;
+  font-size: var(--font-size-control);
   overflow-wrap: anywhere;
 }
 .empty {
@@ -166,13 +166,13 @@ select[size] {
 }
 .empty strong {
   font-weight: 500;
-  font-size: 14px;
+  font-size: var(--font-size-body);
   color: var(--text);
 }
 .empty p {
   max-width: 300px;
   line-height: 1.6;
-  font-size: 12px;
+  font-size: var(--font-size-control);
   margin: 0 0 8px;
 }
 .resize-handle {
@@ -215,23 +215,19 @@ select[size] {
   margin-top: 18px;
   padding-top: 12px;
 }
-.settings-section h3 {
-  font-size: 13px;
-  margin: 0 0 12px;
-}
 .settings-section p {
-  font-size: 12px;
+  font-size: var(--font-size-control);
   line-height: 1.6;
 }
 .key-value {
   display: flex;
   justify-content: space-between;
   margin: 8px 0;
-  font-size: 12px;
+  font-size: var(--font-size-control);
 }
 .program-path {
   overflow-wrap: anywhere;
-  font-size: 11px;
+  font-size: var(--font-size-detail);
   color: var(--muted);
   margin: 8px 0;
 }
@@ -245,7 +241,7 @@ select[size] {
   margin-left: auto;
 }
 .login-wait {
-  font-size: 12px;
+  font-size: var(--font-size-control);
   margin-top: 10px;
   display: flex;
   align-items: center;
@@ -257,7 +253,7 @@ select[size] {
   border-radius: 8px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  font-size: 12px;
+  font-size: var(--font-size-control);
   line-height: 1.6;
 }
 .mcp-manager {
@@ -276,7 +272,6 @@ select[size] {
   justify-content: flex-start;
   background: none;
   border: none;
-  font-size: 12px;
 }
 .mcp-list button.selected {
   background: var(--selected);
@@ -287,5 +282,4 @@ select[size] {
 }
 .code-input {
   font-family: SFMono-Regular, Menlo, monospace;
-  font-size: 12px;
 }

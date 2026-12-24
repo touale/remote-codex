@@ -57,7 +57,7 @@ export function Composer({
     const element = input.current;
     if (!element) return;
     element.style.height = '0px';
-    element.style.height = `${Math.min(184, element.scrollHeight)}px`;
+    element.style.height = `${element.scrollHeight}px`;
   }, [chat.draft]);
   const execute = async (run: () => Promise<void>, kind: 'action' | 'recoveryMessage' = 'action') => {
     if (pending.current) throw new Error('Another operation is in progress.');

@@ -17,7 +17,7 @@
   padding: 3px 10px;
   border-bottom: 1px solid var(--border);
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--font-size-detail);
   white-space: nowrap;
 }
 .preview-toolbar button,
@@ -25,7 +25,6 @@
   min-height: 24px;
   height: 24px;
   padding: 0 7px;
-  font-size: 11px;
   border: 0;
   background: transparent;
 }
@@ -103,7 +102,7 @@
   overflow: auto;
   padding: 20px 24px;
   line-height: 1.65;
-  font-size: 14px;
+  font-size: var(--font-size-control);
 }
 .markdown-rendered img {
   max-width: 100%;
@@ -111,7 +110,7 @@
 }
 .markdown-rendered .preview-image-error {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-size-detail);
 }
 .markdown-rendered :is(h1, h2, h3, h4, h5, h6) {
   scroll-margin-top: 16px;

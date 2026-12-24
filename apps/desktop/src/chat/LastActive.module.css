@@ -2,7 +2,7 @@
   flex: none;
   margin-left: auto;
   white-space: nowrap;
-  font-size: 10px;
+  font-size: var(--font-size-caption);
   font-variant-numeric: tabular-nums;
   color: var(--muted);
 }

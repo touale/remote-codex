@@ -5,7 +5,7 @@
   min-width: 0;
 }
 .question-choice legend {
-  font-size: 13px;
+  font-size: var(--font-size-body);
   margin-bottom: 8px;
   line-height: 1.5;
 }
@@ -17,7 +17,7 @@
   margin: 5px 0;
   border: 1px solid var(--border);
   border-radius: 8px;
-  font-size: 12px;
+  font-size: var(--font-size-control);
   line-height: 1.5;
   cursor: pointer;
 }
@@ -32,12 +32,11 @@
 }
 .question-choice > input {
   width: 100%;
-  font-size: 12px;
   margin-top: 5px;
 }
 .question-result dl {
   margin: 12px 0 0;
-  font-size: 12px;
+  font-size: var(--font-size-control);
   line-height: 1.5;
 }
 .question-result dl > div + div {
@@ -52,5 +51,5 @@
 }
 .question-response-text {
   white-space: pre-wrap;
-  font-size: 12px;
+  font-size: var(--font-size-control);
 }

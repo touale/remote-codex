@@ -8,7 +8,7 @@
 }
 .heading h3 {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--font-size-body);
   font-weight: 550;
 }
 .search {
@@ -25,7 +25,6 @@
   flex: 1;
   border: 0;
   background: transparent;
-  font-size: 12px;
 }
 .list {
   min-height: 150px;
@@ -53,18 +52,12 @@
   text-overflow: ellipsis;
 }
 .details strong {
-  font-size: 12px;
+  font-size: var(--font-size-control);
   font-weight: 500;
 }
 .details small {
   margin: 4px 0;
-  font-size: 11px;
-}
-.details time {
-  font-size: 10px;
-  color: var(--muted);
 }
 .row button {
   flex: none;
-  font-size: 11px;
 }

@@ -25,21 +25,19 @@
   align-items: center;
   flex: 0 0 var(--status-bar-height);
   padding: 0 10px;
-  font-size: 11px;
+  font-size: var(--font-size-detail);
   line-height: 16px;
   gap: 8px;
 }
 .footer button {
   border: none;
   background: transparent;
+  font-size: inherit;
   gap: 8px;
   min-height: 20px;
   height: 20px;
   padding: 0 4px;
   border-radius: 6px;
-}
-.footer small {
-  font-size: inherit;
 }
 .version {
   margin-left: auto;
